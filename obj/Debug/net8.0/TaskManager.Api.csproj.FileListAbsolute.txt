@@ -31,3 +31,4 @@
 /home/john/code/TaskManager.Api/obj/Debug/net8.0/TaskManager.Api.pdb
 /home/john/code/TaskManager.Api/obj/Debug/net8.0/TaskManager.Api.genruntimeconfig.cache
 /home/john/code/TaskManager.Api/obj/Debug/net8.0/ref/TaskManager.Api.dll
+/home/john/code/TaskManager.Api/obj/Debug/net8.0/TaskManager.Api.sourcelink.json

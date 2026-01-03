@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TaskManager.Api.Data;
 using TaskManager.Api.DTOs;
 using TaskManager.Api.Models;
 
@@ -17,47 +19,50 @@ namespace TaskManager.Api.Controllers;
 [Route("api/tasks")]
 public class TasksController : ControllerBase
 {
-    private static readonly List<TaskItem> Tasks = [];
+    private readonly AppDbContext _db;
+    public TasksController(AppDbContext db) => _db = db;
 
     [HttpGet]
-    public IActionResult GetAll() => Ok(Tasks);
+    public async Task<IActionResult> GetAll() => Ok(await _db.Tasks.AsNoTracking().ToListAsync() );
 
     [HttpGet("{id}")]
-    public IActionResult GetById(int id)
+    public async Task<IActionResult> GetById(int id)
     {
-        var task = Tasks.FirstOrDefault(t => t.Id == id);
+        var task = await _db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
         return task is null ? NotFound() : Ok(task);
     }
 
     [HttpPut("{id}")]
-    public IActionResult Update(int id, TaskItem updatedTask)
+    public async Task<IActionResult> Update(int id, UpdateTaskDto updatedTask)
     {
-        var existingTask = Tasks.FirstOrDefault(t => t.Id == id);
+        var existingTask = await _db.Tasks.FindAsync(id);
         if (existingTask is null) return NotFound();
         existingTask.Title = updatedTask.Title;
         existingTask.IsCompleted = updatedTask.IsCompleted;
+        await _db.SaveChangesAsync();
         return Ok(existingTask);
     }
 
     [HttpPost]
-    public IActionResult Create(CreateTaskDto dto)
+    public async Task<IActionResult> Create(CreateTaskDto dto)
     {
         var task = new TaskItem
         {
-            Id = Tasks.Count + 1,
             Title = dto.Title,
             IsCompleted = dto.IsCompleted,
         };
-        Tasks.Add(task);
+        _db.Tasks.Add(task);
+        await _db.SaveChangesAsync();
         return CreatedAtAction(nameof(GetById), new {id = task.Id}, task);
     }
 
     [HttpDelete("{id}")]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
-        var existingTask = Tasks.FirstOrDefault(t => t.Id == id);
+        var existingTask = await _db.Tasks.FindAsync(id);
         if (existingTask is null) return NotFound();
-        Tasks.Remove(existingTask);
+        _db.Tasks.Remove(existingTask);
+        await _db.SaveChangesAsync();
         return NoContent();
     }
     

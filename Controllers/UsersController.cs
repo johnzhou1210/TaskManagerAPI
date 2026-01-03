@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TaskManager.Api.Data;
 using TaskManager.Api.DTOs;
 using TaskManager.Api.Models;
 
@@ -8,7 +10,8 @@ namespace TaskManager.Api.Controllers;
 [Route("api/users")]
 public class UsersController : ControllerBase
 {
-    private static readonly List<UserItem> Users = [];
+    private readonly AppDbContext _db;
+    public UsersController(AppDbContext db) => _db = db;
 
     private static UserDto ToDto(UserItem u) => new()
     {
@@ -18,39 +21,39 @@ public class UsersController : ControllerBase
     };
     
     [HttpGet]
-    public IActionResult GetAll() => Ok(Users.Select(ToDto));
+    public async Task<IActionResult> GetAll() => Ok((await _db.Users.AsNoTracking().ToListAsync()).Select(ToDto));
 
     [HttpPost]
-    public IActionResult Create(CreateUserDto createUserDto)
+    public async Task<IActionResult> Create(CreateUserDto createUserDto)
     {
-        if (Users.Any(u => u.Email == createUserDto.Email)) return Conflict("Email already exists.");
+        if (await _db.Users.AnyAsync(u => u.Email == createUserDto.Email)) return Conflict("Email already exists.");
         var user = new UserItem
         {
-            Id = Users.Count + 1,
             DisplayName = createUserDto.DisplayName,
             Email = createUserDto.Email,
             Password = createUserDto.Password,
         };
-        Users.Add(user);
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
         return CreatedAtAction(nameof(GetById), new {id = user.Id}, ToDto(user));
     }
 
     [HttpGet("{id}")]
-    public IActionResult GetById(int id)
+    public async Task<IActionResult> GetById(int id)
     {
-        var user = Users.FirstOrDefault(u => u.Id == id);
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id);
         if (user is null) return NotFound();
         return Ok(ToDto(user));
     }
 
     [HttpPut("{id}")]
-    public IActionResult Update(int id, UpdateUserDto updatedUser)
+    public async Task<IActionResult> Update(int id, UpdateUserDto updatedUser)
     {
-        var user = Users.FirstOrDefault(u => u.Id == id);
+        var user = await _db.Users.FindAsync(id);
         if (user is null) return NotFound();
 
         if (updatedUser.Email is not null &&
-            Users.Any(u => u.Email == updatedUser.Email && u.Id != id))
+            await _db.Users.AnyAsync(u => u.Email == updatedUser.Email && u.Id != id))
         {
             return Conflict("Email already exists.");
         }
@@ -58,15 +61,17 @@ public class UsersController : ControllerBase
         user.DisplayName = updatedUser.DisplayName;
         user.Email = updatedUser.Email;
         user.Password = updatedUser.Password;
+        await _db.SaveChangesAsync();
         return Ok(ToDto(user));
     }
 
     [HttpDelete("{id}")]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
-        var userToDelete = Users.FirstOrDefault(u => u.Id == id);
+        var userToDelete = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
         if (userToDelete is null) return NotFound();
-        Users.Remove(userToDelete);
+        _db.Users.Remove(userToDelete);
+        await _db.SaveChangesAsync();
         return NoContent();
     }
     
